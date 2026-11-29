@@ -1,0 +1,4 @@
+Basic;Start Mini;12.5;200;15;0.15
+Basic;Economy Talk;8.0;300;5;0.20
+Premium;Unlim Pro;39.9;1000;120;1;300
+Family;Family Together;29.0;600;80;4;7.5

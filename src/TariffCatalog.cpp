@@ -48,7 +48,9 @@ void TariffCatalog::sortByMonthlyFee(bool ascending) {
         return;
     }
 
+
     // Сортировка обменом по абонентской плате
+
     for (int i = 0; i < count; ++i) {
         for (int j = 0; j + 1 < count - i; ++j) {
             Tariff* left = tariffs_.at(j);
@@ -79,6 +81,18 @@ TariffList<const Tariff*> TariffCatalog::search(const TariffSearchCriteria& crit
     }
     return results;
 }
+
+TariffList<const Tariff*> TariffCatalog::getAllTariffs() const {
+    TariffList<const Tariff*> results;
+    for (TariffList<Tariff*>::ConstIterator it = tariffs_.begin(); it != tariffs_.end(); ++it) {
+        const Tariff* ptr = *it;
+        if (ptr != nullptr) {
+            results.pushBack(ptr);
+        }
+    }
+    return results;
+}
+
 
 void TariffCatalog::printAll(std::ostream& os) const {
     if (tariffs_.isEmpty()) {

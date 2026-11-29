@@ -1,0 +1,7 @@
+.vs/
+MobileOperator/
+[Dd]ebug/
+[Rr]elease/
+x64/
+*.user
+*.slnx

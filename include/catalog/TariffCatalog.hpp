@@ -36,6 +36,7 @@ public:
 
     void sortByMonthlyFee(bool ascending = true);
     TariffList<const Tariff*> search(const TariffSearchCriteria& criteria) const;
+    TariffList<const Tariff*> getAllTariffs() const;
     void printAll(std::ostream& os) const;
 
 private:
