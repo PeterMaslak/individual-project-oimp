@@ -24,4 +24,4 @@ private:
     void handleLoadFromFile();
 };
 
-} 
+} // namespace mobile
