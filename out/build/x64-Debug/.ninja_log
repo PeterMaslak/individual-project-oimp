@@ -1,0 +1,10 @@
+# ninja log v7
+16	39	8187832635423826	C:/Users/YACHVE/Downloads/с-repo-oimp/individual-project-oimp/out/build/x64-Debug/CMakeFiles/cmake.verify_globs	492e9cf299a76159
+35	431	8187830236226863	CMakeFiles/MobileOperator.dir/src/TariffCatalog.cpp.obj	fbf4d7f57165439
+43	703	8187830236285146	CMakeFiles/MobileOperator.dir/src/main.cpp.obj	d6cf3ecd8611e333
+31	459	8187830236185924	CMakeFiles/MobileOperator.dir/src/ConsoleMenu.cpp.obj	9423a20c1c7552d0
+39	485	8187830236249895	CMakeFiles/MobileOperator.dir/src/TariffFileStorage.cpp.obj	8ac10b201f659e38
+704	912	8187830242899280	MobileOperator.exe	3a8e341ab7e033aa
+35	149	8187833646623303	build.ninja	603f1ce654c722fe
+35	149	8187833646522697	C:/Users/YACHVE/Downloads/с-repo-oimp/individual-project-oimp/out/build/x64-Debug/cmake_install.cmake	603f1ce654c722fe
+14	32	8187836557820517	C:/Users/YACHVE/Downloads/с-repo-oimp/individual-project-oimp/out/build/x64-Debug/CMakeFiles/cmake.verify_globs	492e9cf299a76159

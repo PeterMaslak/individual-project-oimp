@@ -5,7 +5,6 @@
 
 namespace mobile {
 
-// Консольное меню для работы с каталогом тарифов
 class ConsoleMenu {
 public:
     explicit ConsoleMenu(TariffCatalog& catalog, const std::string& dataFilePath);

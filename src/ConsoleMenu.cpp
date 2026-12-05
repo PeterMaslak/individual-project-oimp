@@ -11,13 +11,11 @@ namespace mobile {
 
 namespace {
 
-// Очистка потока ввода после некорректного числа
 void clearInputStream() {
     std::cin.clear();
     std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
 }
 
-// Безопасное чтение целого числа
 int readInt(const std::string& prompt) {
     int value = 0;
     while (true) {
@@ -31,7 +29,6 @@ int readInt(const std::string& prompt) {
     }
 }
 
-// Безопасное чтение дробного числа
 double readDouble(const std::string& prompt) {
     double value = 0.0;
     while (true) {
@@ -45,7 +42,6 @@ double readDouble(const std::string& prompt) {
     }
 }
 
-// Чтение строки без пустого ввода
 std::string readLineNonEmpty(const std::string& prompt) {
     std::string text;
     while (true) {

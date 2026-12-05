@@ -7,7 +7,6 @@
 
 namespace mobile {
 
-// Параметры для поиска тарифов в каталоге
 struct TariffSearchCriteria {
     bool filterByCategory = false;
     TariffCategory category = TariffCategory::Basic;
@@ -21,7 +20,6 @@ struct TariffSearchCriteria {
     int minGigabytes = 0;
 };
 
-// Каталог тарифов: хранит тарифы в списке, следит за лимитом, сортирует и ищет
 class TariffCatalog {
 public:
     explicit TariffCatalog(int maxTariffs = 50);

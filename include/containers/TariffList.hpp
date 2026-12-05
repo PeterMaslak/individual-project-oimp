@@ -1,152 +1,127 @@
 #pragma once
 
+#include <stdexcept>
+
 namespace mobile {
 
-// Свой двусвязный список для хранения элементов
-template <typename T>
-class TariffList {
-private:
-    struct Node {
-        T value;
-        Node* prev;
-        Node* next;
-
-        explicit Node(const T& val) : value(val), prev(nullptr), next(nullptr) {}
-    };
-
-public:
-    class Iterator {
+    template <typename T>
+    class TariffList {
     public:
-        explicit Iterator(Node* current) : current_(current) {}
+        using Iterator = T*;
+        using ConstIterator = const T*;
 
-        T& operator*() const { return current_->value; }
-        T* operator->() const { return &current_->value; }
+        TariffList() : data_(nullptr), size_(0), capacity_(0) {}
 
-        Iterator& operator++() {
-            if (current_ != nullptr) {
-                current_ = current_->next;
+        TariffList(const TariffList& other) : data_(nullptr), size_(0), capacity_(0) {
+            if (other.size_ > 0) {
+                data_ = new T[other.size_];
+                capacity_ = other.size_;
+                for (int i = 0; i < other.size_; ++i) {
+                    data_[i] = other.data_[i];
+                }
+                size_ = other.size_;
+            }
+        }
+
+        TariffList(TariffList&& other) noexcept
+            : data_(other.data_), size_(other.size_), capacity_(other.capacity_) {
+            other.data_ = nullptr;
+            other.size_ = 0;
+            other.capacity_ = 0;
+        }
+
+        TariffList& operator=(const TariffList& other) {
+            if (this != &other) {
+                TariffList temp(other);
+                swap(temp);
             }
             return *this;
         }
 
-        bool operator==(const Iterator& other) const {
-            return current_ == other.current_;
-        }
-
-        bool operator!=(const Iterator& other) const {
-            return current_ != other.current_;
-        }
-
-    private:
-        Node* current_;
-    };
-
-    class ConstIterator {
-    public:
-        explicit ConstIterator(const Node* current) : current_(current) {}
-
-        const T& operator*() const { return current_->value; }
-        const T* operator->() const { return &current_->value; }
-
-        ConstIterator& operator++() {
-            if (current_ != nullptr) {
-                current_ = current_->next;
+        TariffList& operator=(TariffList&& other) noexcept {
+            if (this != &other) {
+                delete[] data_;
+                data_ = other.data_;
+                size_ = other.size_;
+                capacity_ = other.capacity_;
+                other.data_ = nullptr;
+                other.size_ = 0;
+                other.capacity_ = 0;
             }
             return *this;
         }
 
-        bool operator==(const ConstIterator& other) const {
-            return current_ == other.current_;
+        ~TariffList() {
+            delete[] data_;
         }
 
-        bool operator!=(const ConstIterator& other) const {
-            return current_ != other.current_;
+        void pushBack(const T& value) {
+            if (size_ >= capacity_) {
+                int newCapacity = (capacity_ == 0) ? 4 : capacity_ * 2;
+                reserve(newCapacity);
+            }
+            data_[size_++] = value;
         }
+
+        void clear() {
+            size_ = 0;
+        }
+
+        bool isEmpty() const {
+            return size_ == 0;
+        }
+
+        int getSize() const {
+            return size_;
+        }
+
+        T& at(int index) {
+            if (index < 0 || index >= size_) {
+                throw std::out_of_range("TariffList index out of range");
+            }
+            return data_[index];
+        }
+
+        const T& at(int index) const {
+            if (index < 0 || index >= size_) {
+                throw std::out_of_range("TariffList index out of range");
+            }
+            return data_[index];
+        }
+
+        Iterator begin() { return data_; }
+        Iterator end() { return data_ + size_; }
+        ConstIterator begin() const { return data_; }
+        ConstIterator end() const { return data_ + size_; }
 
     private:
-        const Node* current_;
+        void reserve(int newCapacity) {
+            T* newData = new T[newCapacity];
+            for (int i = 0; i < size_; ++i) {
+                newData[i] = data_[i];
+            }
+            delete[] data_;
+            data_ = newData;
+            capacity_ = newCapacity;
+        }
+
+        void swap(TariffList& other) noexcept {
+            T* tempData = data_;
+            data_ = other.data_;
+            other.data_ = tempData;
+
+            int tempSize = size_;
+            size_ = other.size_;
+            other.size_ = tempSize;
+
+            int tempCapacity = capacity_;
+            capacity_ = other.capacity_;
+            other.capacity_ = tempCapacity;
+        }
+
+        T* data_;
+        int size_;
+        int capacity_;
     };
 
-    TariffList() : head_(nullptr), tail_(nullptr), size_(0) {}
-
-    TariffList(const TariffList& other) : head_(nullptr), tail_(nullptr), size_(0) {
-        for (ConstIterator it = other.begin(); it != other.end(); ++it) {
-            pushBack(*it);
-        }
-    }
-
-    TariffList& operator=(const TariffList& other) {
-        if (this != &other) {
-            clear();
-            for (ConstIterator it = other.begin(); it != other.end(); ++it) {
-                pushBack(*it);
-            }
-        }
-        return *this;
-    }
-
-    ~TariffList() {
-        clear();
-    }
-
-    void pushBack(const T& value) {
-        Node* node = new Node(value);
-        if (tail_ == nullptr) {
-            head_ = node;
-            tail_ = node;
-        } else {
-            node->prev = tail_;
-            tail_->next = node;
-            tail_ = node;
-        }
-        ++size_;
-    }
-
-    void clear() {
-        Node* current = head_;
-        while (current != nullptr) {
-            Node* next = current->next;
-            delete current;
-            current = next;
-        }
-        head_ = nullptr;
-        tail_ = nullptr;
-        size_ = 0;
-    }
-
-    bool isEmpty() const {
-        return size_ == 0;
-    }
-
-    int getSize() const {
-        return size_;
-    }
-
-    T& at(int index) {
-        Node* current = head_;
-        for (int i = 0; i < index && current != nullptr; ++i) {
-            current = current->next;
-        }
-        return current->value;
-    }
-
-    const T& at(int index) const {
-        const Node* current = head_;
-        for (int i = 0; i < index && current != nullptr; ++i) {
-            current = current->next;
-        }
-        return current->value;
-    }
-
-    Iterator begin() { return Iterator(head_); }
-    Iterator end() { return Iterator(nullptr); }
-    ConstIterator begin() const { return ConstIterator(head_); }
-    ConstIterator end() const { return ConstIterator(nullptr); }
-
-private:
-    Node* head_;
-    Node* tail_;
-    int size_;
-};
-
-} 
+}

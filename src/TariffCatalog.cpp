@@ -23,7 +23,6 @@ bool TariffCatalog::isFull() const {
 }
 
 bool TariffCatalog::addTariff(Tariff* tariff) {
-    // Не добавляем пустой указатель и не превышаем лимит тарифов
     if (tariff == nullptr) {
         return false;
     }
@@ -49,7 +48,6 @@ void TariffCatalog::sortByMonthlyFee(bool ascending) {
     }
 
 
-    // Сортировка обменом по абонентской плате
 
     for (int i = 0; i < count; ++i) {
         for (int j = 0; j + 1 < count - i; ++j) {

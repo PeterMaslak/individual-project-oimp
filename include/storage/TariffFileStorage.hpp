@@ -5,7 +5,6 @@
 
 namespace mobile {
 
-// Сохранение и загрузка каталога тарифов в текстовый файл с разделителем ';'
 class TariffFileStorage {
 public:
     static bool saveToFile(const std::string& filePath, const TariffCatalog& catalog, std::string& errorMessage);

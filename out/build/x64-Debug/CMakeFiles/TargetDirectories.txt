@@ -1,0 +1,3 @@
+C:/Users/YACHVE/Downloads/с-repo-oimp/individual-project-oimp/out/build/x64-Debug/CMakeFiles/MobileOperator.dir
+C:/Users/YACHVE/Downloads/с-repo-oimp/individual-project-oimp/out/build/x64-Debug/CMakeFiles/edit_cache.dir
+C:/Users/YACHVE/Downloads/с-repo-oimp/individual-project-oimp/out/build/x64-Debug/CMakeFiles/rebuild_cache.dir

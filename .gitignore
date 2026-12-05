@@ -5,3 +5,7 @@ MobileOperator/
 x64/
 *.user
 *.slnx
+
+out/
+.vs/
+build/
