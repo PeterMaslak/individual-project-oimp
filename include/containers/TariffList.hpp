@@ -4,6 +4,7 @@
 
 namespace mobile {
 
+    
     template <typename T>
     class TariffList {
     public:
@@ -55,12 +56,39 @@ namespace mobile {
             delete[] data_;
         }
 
+        
         void pushBack(const T& value) {
             if (size_ >= capacity_) {
                 int newCapacity = (capacity_ == 0) ? 4 : capacity_ * 2;
                 reserve(newCapacity);
             }
             data_[size_++] = value;
+        }
+
+        
+        void removeAt(int index) {
+            if (index < 0 || index >= size_) {
+                throw std::out_of_range("TariffList index out of range");
+            }
+            for (int i = index; i < size_ - 1; ++i) {
+                data_[i] = data_[i + 1];
+            }
+            --size_;
+        }
+
+        
+        int find(const T& value) const {
+            for (int i = 0; i < size_; ++i) {
+                if (data_[i] == value) {
+                    return i;
+                }
+            }
+            return -1;
+        }
+
+        
+        bool contains(const T& value) const {
+            return find(value) != -1;
         }
 
         void clear() {
@@ -124,4 +152,4 @@ namespace mobile {
         int capacity_;
     };
 
-}
+} 

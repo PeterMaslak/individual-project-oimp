@@ -5,22 +5,39 @@
 
 namespace mobile {
 
-class ConsoleMenu {
-public:
-    explicit ConsoleMenu(TariffCatalog& catalog, const std::string& dataFilePath);
 
-    void run();
+    class ConsoleMenu {
+    public:
+        explicit ConsoleMenu(TariffCatalog& catalog, const std::string& textFilePath,
+            const std::string& binaryFilePath = "data/tariffs.bin");
 
-private:
-    TariffCatalog& catalog_;
-    std::string dataFilePath_;
+        void run();
 
-    void printMenu() const;
-    void handleAddTariff();
-    void handleSortTariffs();
-    void handleSearchTariffs() const;
-    void handleSaveToFile() const;
-    void handleLoadFromFile();
-};
+    private:
+        TariffCatalog& catalog_;
+        std::string textFilePath_;
+        std::string binaryFilePath_;
 
-} // namespace mobile
+        void printMainMenu() const;
+
+        
+        void runCatalogManagementMenu();
+        void runSearchAndAnalyticsMenu();
+        void runFileOperationsMenu();
+
+        
+        void handleAddTariff();
+        void handleRemoveTariff();
+        void handleCalculateTariffCost() const;
+        void handleSortTariffs();
+        void handleSearchTariffs() const;
+        void handlePrintCategoryStats() const;
+        void handleSaveToFile(bool binary) const;
+        void handleLoadFromFile(bool binary);
+
+        static int readInt(const std::string& prompt, int minVal, int maxVal);
+        static double readDouble(const std::string& prompt, double minVal);
+        static std::string readNonEmptyLine(const std::string& prompt);
+    };
+
+} 

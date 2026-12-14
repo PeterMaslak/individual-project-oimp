@@ -1,134 +1,161 @@
 #include "catalog/TariffCatalog.hpp"
+#include "logging/Logger.hpp"
+#include <algorithm>
+#include <iterator>
+#include <stdexcept>
 
 namespace mobile {
 
-TariffCatalog::TariffCatalog(int maxTariffs)
-    : maxTariffs_(maxTariffs > 0 ? maxTariffs : 50), tariffs_() {
-}
-
-TariffCatalog::~TariffCatalog() {
-    clear();
-}
-
-int TariffCatalog::getCount() const {
-    return tariffs_.getSize();
-}
-
-int TariffCatalog::getMaxTariffs() const {
-    return maxTariffs_;
-}
-
-bool TariffCatalog::isFull() const {
-    return tariffs_.getSize() >= maxTariffs_;
-}
-
-bool TariffCatalog::addTariff(Tariff* tariff) {
-    if (tariff == nullptr) {
-        return false;
-    }
-    if (tariffs_.getSize() >= maxTariffs_) {
-        return false;
-    }
-    tariffs_.pushBack(tariff);
-    return true;
-}
-
-void TariffCatalog::clear() {
-    for (TariffList<Tariff*>::Iterator it = tariffs_.begin(); it != tariffs_.end(); ++it) {
-        delete *it;
-        *it = nullptr;
-    }
-    tariffs_.clear();
-}
-
-void TariffCatalog::sortByMonthlyFee(bool ascending) {
-    int count = tariffs_.getSize();
-    if (count < 2) {
-        return;
-    }
-
-
-
-    for (int i = 0; i < count; ++i) {
-        for (int j = 0; j + 1 < count - i; ++j) {
-            Tariff* left = tariffs_.at(j);
-            Tariff* right = tariffs_.at(j + 1);
-            if (left == nullptr || right == nullptr) {
-                continue;
-            }
-
-            bool needSwap = ascending
-                ? (left->getMonthlyFee() > right->getMonthlyFee())
-                : (left->getMonthlyFee() < right->getMonthlyFee());
-
-            if (needSwap) {
-                tariffs_.at(j) = right;
-                tariffs_.at(j + 1) = left;
-            }
+    TariffCatalog::TariffCatalog(int maxTariffs) : maxTariffs_(maxTariffs) {
+        if (maxTariffs_ <= 0) {
+            throw std::invalid_argument("Max tariffs must be positive");
         }
     }
-}
 
-TariffList<const Tariff*> TariffCatalog::search(const TariffSearchCriteria& criteria) const {
-    TariffList<const Tariff*> results;
-    for (TariffList<Tariff*>::ConstIterator it = tariffs_.begin(); it != tariffs_.end(); ++it) {
-        const Tariff* ptr = *it;
-        if (ptr != nullptr && matchesCriteria(*ptr, criteria)) {
-            results.pushBack(ptr);
-        }
-    }
-    return results;
-}
-
-TariffList<const Tariff*> TariffCatalog::getAllTariffs() const {
-    TariffList<const Tariff*> results;
-    for (TariffList<Tariff*>::ConstIterator it = tariffs_.begin(); it != tariffs_.end(); ++it) {
-        const Tariff* ptr = *it;
-        if (ptr != nullptr) {
-            results.pushBack(ptr);
-        }
-    }
-    return results;
-}
-
-
-void TariffCatalog::printAll(std::ostream& os) const {
-    if (tariffs_.isEmpty()) {
-        os << "Каталог пуст.\n";
-        return;
+    TariffCatalog::~TariffCatalog() {
+        clear();
     }
 
-    int index = 1;
-    for (TariffList<Tariff*>::ConstIterator it = tariffs_.begin(); it != tariffs_.end(); ++it) {
-        const Tariff* ptr = *it;
-        if (ptr != nullptr) {
-            os << index << ". ";
-            ptr->printDetails(os);
-            os << "\n";
-            ++index;
-        }
+    int TariffCatalog::getCount() const {
+        return tariffs_.getSize();
     }
-}
 
-bool TariffCatalog::matchesCriteria(const Tariff& tariff, const TariffSearchCriteria& criteria) {
-    if (criteria.filterByCategory && tariff.getCategory() != criteria.category) {
-        return false;
+    int TariffCatalog::getMaxTariffs() const {
+        return maxTariffs_;
     }
-    if (!criteria.nameSubstring.empty()) {
-        if (tariff.getName().find(criteria.nameSubstring) == std::string::npos) {
+
+    bool TariffCatalog::isFull() const {
+        return tariffs_.getSize() >= maxTariffs_;
+    }
+
+    bool TariffCatalog::addTariff(Tariff* tariff) {
+        if (tariff == nullptr) {
+            Logger::warn("Попытка добавить nullptr в каталог тарифов");
             return false;
         }
+        if (isFull()) {
+            Logger::warn("Каталог тарифов заполнен, добавление отклонено");
+            return false;
+        }
+        tariffs_.pushBack(tariff);
+        Logger::info("Добавлен тариф: " + tariff->getName());
+        return true;
     }
-    if (criteria.hasMaxMonthlyFee && tariff.getMonthlyFee() > criteria.maxMonthlyFee) {
-        return false;
+
+    bool TariffCatalog::removeTariffByIndex(int index) {
+        if (index < 0 || index >= tariffs_.getSize()) {
+            Logger::warn("Некорректный индекс при удалении тарифа: " + std::to_string(index));
+            return false;
+        }
+        Tariff* target = tariffs_.at(index);
+        std::string removedName = target->getName();
+        delete target;
+        tariffs_.removeAt(index);
+        Logger::info("Удален тариф: " + removedName);
+        return true;
     }
-    if (tariff.getMinutes() < criteria.minMinutes) {
-        return false;
+
+    const Tariff* TariffCatalog::getTariffAt(int index) const {
+        if (index < 0 || index >= tariffs_.getSize()) {
+            return nullptr;
+        }
+        return tariffs_.at(index);
     }
-    if (tariff.getGigabytes() < criteria.minGigabytes) {
-        return false;
+
+    void TariffCatalog::clear() {
+        for (TariffList<Tariff*>::Iterator it = tariffs_.begin(); it != tariffs_.end(); ++it) {
+            delete* it;
+        }
+        tariffs_.clear();
     }
-    return true;
-}
+
+    void TariffCatalog::sortByMonthlyFee(bool ascending) {
+        std::vector<Tariff*> buffer(tariffs_.begin(), tariffs_.end());
+
+        std::sort(buffer.begin(), buffer.end(), [ascending](const Tariff* a, const Tariff* b) {
+            if (ascending) {
+                return a->getMonthlyFee() < b->getMonthlyFee();
+            }
+            return a->getMonthlyFee() > b->getMonthlyFee();
+            });
+
+        tariffs_.clear();
+        for (Tariff* item : buffer) {
+            tariffs_.pushBack(item);
+        }
+        Logger::debug("Каталог отсортирован по абонентской плате");
+    }
+
+    std::vector<const Tariff*> TariffCatalog::filterWithStl(const TariffSearchCriteria& criteria) const {
+        std::vector<const Tariff*> source(tariffs_.begin(), tariffs_.end());
+        std::vector<const Tariff*> result;
+
+        std::copy_if(source.begin(), source.end(), std::back_inserter(result),
+            [&criteria](const Tariff* tariff) {
+                return tariff != nullptr && matchesCriteria(*tariff, criteria);
+            });
+
+        return result;
+    }
+
+    TariffList<const Tariff*> TariffCatalog::search(const TariffSearchCriteria& criteria) const {
+        std::vector<const Tariff*> matched = filterWithStl(criteria);
+        TariffList<const Tariff*> result;
+        for (const Tariff* item : matched) {
+            result.pushBack(item);
+        }
+        return result;
+    }
+
+    std::map<TariffCategory, int> TariffCatalog::getCategoryStatistics() const {
+        std::map<TariffCategory, int> stats;
+        std::for_each(tariffs_.begin(), tariffs_.end(), [&stats](const Tariff* tariff) {
+            if (tariff != nullptr) {
+                ++stats[tariff->getCategory()];
+            }
+            });
+        return stats;
+    }
+
+    TariffList<const Tariff*> TariffCatalog::getAllTariffs() const {
+        TariffList<const Tariff*> result;
+        for (TariffList<Tariff*>::ConstIterator it = tariffs_.begin(); it != tariffs_.end(); ++it) {
+            result.pushBack(*it);
+        }
+        return result;
+    }
+
+    void TariffCatalog::printAll(std::ostream& os) const {
+        if (tariffs_.isEmpty()) {
+            os << "Каталог тарифов пуст.\n";
+            return;
+        }
+        int index = 1;
+        for (TariffList<Tariff*>::ConstIterator it = tariffs_.begin(); it != tariffs_.end(); ++it) {
+            os << index++ << ". ";
+            (*it)->printDetails(os);
+            os << "\n";
+        }
+    }
+
+    bool TariffCatalog::matchesCriteria(const Tariff& tariff, const TariffSearchCriteria& criteria) {
+        if (criteria.filterByCategory && tariff.getCategory() != criteria.category) {
+            return false;
+        }
+        if (!criteria.nameSubstring.empty() &&
+            tariff.getName().find(criteria.nameSubstring) == std::string::npos) {
+            return false;
+        }
+        if (criteria.hasMaxMonthlyFee && tariff.getMonthlyFee() > criteria.maxMonthlyFee) {
+            return false;
+        }
+        if (tariff.getMinutes() < criteria.minMinutes) {
+            return false;
+        }
+        if (tariff.getGigabytes() < criteria.minGigabytes) {
+            return false;
+        }
+        return true;
+    }
 
 } 

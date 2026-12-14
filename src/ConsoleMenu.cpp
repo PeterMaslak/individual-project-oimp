@@ -1,223 +1,351 @@
 #include "ui/ConsoleMenu.hpp"
+#include "logging/Logger.hpp"
 #include "storage/TariffFileStorage.hpp"
 #include "tariffs/BasicTariff.hpp"
 #include "tariffs/FamilyTariff.hpp"
 #include "tariffs/PremiumTariff.hpp"
 #include <iostream>
 #include <limits>
-#include <string>
 
 namespace mobile {
 
-namespace {
-
-void clearInputStream() {
-    std::cin.clear();
-    std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
-}
-
-int readInt(const std::string& prompt) {
-    int value = 0;
-    while (true) {
-        std::cout << prompt;
-        if (std::cin >> value) {
-            clearInputStream();
-            return value;
-        }
-        std::cout << "Введите корректное целое число.\n";
-        clearInputStream();
+    ConsoleMenu::ConsoleMenu(TariffCatalog& catalog, const std::string& textFilePath,
+        const std::string& binaryFilePath)
+        : catalog_(catalog), textFilePath_(textFilePath), binaryFilePath_(binaryFilePath) {
     }
-}
 
-double readDouble(const std::string& prompt) {
-    double value = 0.0;
-    while (true) {
-        std::cout << prompt;
-        if (std::cin >> value) {
-            clearInputStream();
-            return value;
-        }
-        std::cout << "Введите корректное число.\n";
-        clearInputStream();
-    }
-}
-
-std::string readLineNonEmpty(const std::string& prompt) {
-    std::string text;
-    while (true) {
-        std::cout << prompt;
-        std::getline(std::cin, text);
-        if (!text.empty()) {
-            return text;
-        }
-        std::cout << "Строка не должна быть пустой.\n";
-    }
-}
-
-} // namespace
-
-ConsoleMenu::ConsoleMenu(TariffCatalog& catalog, const std::string& dataFilePath)
-    : catalog_(catalog), dataFilePath_(dataFilePath) {
-}
-
-void ConsoleMenu::run() {
-    int choice = -1;
-    while (choice != 0) {
-        printMenu();
-        choice = readInt("Выберите пункт: ");
-
-        switch (choice) {
-        case 1:
-            std::cout << "\n--- Список тарифов ---\n";
-            catalog_.printAll(std::cout);
-            break;
-        case 2:
-            handleAddTariff();
-            break;
-        case 3:
-            handleSortTariffs();
-            break;
-        case 4:
-            handleSearchTariffs();
-            break;
-        case 5:
-            handleSaveToFile();
-            break;
-        case 6:
-            handleLoadFromFile();
-            break;
-        case 0:
-            std::cout << "Выход из программы.\n";
-            break;
-        default:
-            std::cout << "Неизвестный пункт меню.\n";
-            break;
+    void ConsoleMenu::run() {
+        Logger::info("Запуск интерактивного двухуровневого меню");
+        bool running = true;
+        while (running) {
+            printMainMenu();
+            int choice = readInt("Выберите раздел меню: ", 0, 3);
+            switch (choice) {
+            case 1:
+                runCatalogManagementMenu();
+                break;
+            case 2:
+                runSearchAndAnalyticsMenu();
+                break;
+            case 3:
+                runFileOperationsMenu();
+                break;
+            case 0:
+                running = false;
+                Logger::info("Завершение работы приложения пользователем");
+                std::cout << "Выход из программы.\n";
+                break;
+            }
         }
     }
-}
 
-void ConsoleMenu::printMenu() const {
-    std::cout << "\n=== Меню тарифов (" << catalog_.getCount() << "/" << catalog_.getMaxTariffs() << ") ===\n"
-              << "1. Показать все тарифы\n"
-              << "2. Добавить тариф\n"
-              << "3. Отсортировать по абонентской плате\n"
-              << "4. Найти тарифы по параметрам\n"
-              << "5. Сохранить каталог в файл\n"
-              << "6. Загрузить каталог из файла\n"
-              << "0. Выход\n";
-}
-
-void ConsoleMenu::handleAddTariff() {
-    if (catalog_.isFull()) {
-        std::cout << "Каталог заполнен (лимит: " << catalog_.getMaxTariffs() << ").\n";
-        return;
+    void ConsoleMenu::printMainMenu() const {
+        std::cout << "\n=== МОБИЛЬНЫЙ ОПЕРАТОР (" << catalog_.getCount()
+            << "/" << catalog_.getMaxTariffs() << ") ===\n"
+            << "1. Управление тарифами (просмотр, добавление, удаление, расчёт)\n"
+            << "2. Поиск, сортировка и аналитика\n"
+            << "3. Работа с файлами (текстовый и бинарный форматы)\n"
+            << "0. Выход\n";
     }
 
-    std::cout << "\nТип тарифа:\n"
-              << "1. Базовый (Basic)\n"
-              << "2. Премиум (Premium)\n"
-              << "3. Семейный (Family)\n";
-    int type = readInt("Выберите тип: ");
+    void ConsoleMenu::runCatalogManagementMenu() {
+        bool inSubmenu = true;
+        while (inSubmenu) {
+            std::cout << "\n--- [1] Управление тарифами ---\n"
+                << "1. Показать все тарифы\n"
+                << "2. Добавить новый тариф\n"
+                << "3. Удалить тариф по номеру\n"
+                << "4. Рассчитать стоимость тарифа для абонентов\n"
+                << "0. Назад в главное меню\n";
 
-    std::string name = readLineNonEmpty("Название тарифа: ");
-    double fee = readDouble("Абонентская плата: ");
-    int minutes = readInt("Минуты: ");
-    int gigabytes = readInt("Гигабайты: ");
-
-    Tariff* tariff = nullptr;
-    if (type == 1) {
-        double extraRate = readDouble("Стоимость минуты сверх пакета: ");
-        tariff = new BasicTariff(name, fee, minutes, gigabytes, extraRate);
-    } else if (type == 2) {
-        int unlimFlag = readInt("Безлимит на соцсети (1 - да, 0 - нет): ");
-        int roaming = readInt("Минуты в роуминге: ");
-        tariff = new PremiumTariff(name, fee, minutes, gigabytes, unlimFlag != 0, roaming);
-    } else if (type == 3) {
-        int maxMembers = readInt("Максимум участников: ");
-        double extraMemberFee = readDouble("Доплата за участника: ");
-        tariff = new FamilyTariff(name, fee, minutes, gigabytes, maxMembers, extraMemberFee);
-    } else {
-        std::cout << "Неверный тип тарифа.\n";
-        return;
+            int choice = readInt("Выберите действие: ", 0, 4);
+            switch (choice) {
+            case 1:
+                catalog_.printAll(std::cout);
+                break;
+            case 2:
+                handleAddTariff();
+                break;
+            case 3:
+                handleRemoveTariff();
+                break;
+            case 4:
+                handleCalculateTariffCost();
+                break;
+            case 0:
+                inSubmenu = false;
+                break;
+            }
+        }
     }
 
-    if (catalog_.addTariff(tariff)) {
-        std::cout << "Тариф добавлен.\n";
-    } else {
-        delete tariff;
-        std::cout << "Не удалось добавить тариф.\n";
-    }
-}
+    void ConsoleMenu::runSearchAndAnalyticsMenu() {
+        bool inSubmenu = true;
+        while (inSubmenu) {
+            std::cout << "\n--- [2] Поиск, сортировка и аналитика ---\n"
+                << "1. Отсортировать тарифы по абонентской плате\n"
+                << "2. Найти тарифы по критериям\n"
+                << "3. Статистика тарифов по категориям\n"
+                << "0. Назад в главное меню\n";
 
-void ConsoleMenu::handleSortTariffs() {
-    std::cout << "\n1. По возрастанию цены\n2. По убыванию цены\n";
-    int dir = readInt("Выберите порядок: ");
-    if (dir == 1) {
-        catalog_.sortByMonthlyFee(true);
-        std::cout << "Отсортировано по возрастанию.\n";
-    } else if (dir == 2) {
-        catalog_.sortByMonthlyFee(false);
-        std::cout << "Отсортировано по убыванию.\n";
-    } else {
-        std::cout << "Неверный выбор.\n";
-    }
-}
-
-void ConsoleMenu::handleSearchTariffs() const {
-    TariffSearchCriteria criteria;
-
-    std::cout << "\nФильтр по категории:\n"
-              << "0. Любая\n1. Basic\n2. Premium\n3. Family\n";
-    int catChoice = readInt("Выберите категорию: ");
-    if (catChoice == 1) {
-        criteria.filterByCategory = true;
-        criteria.category = TariffCategory::Basic;
-    } else if (catChoice == 2) {
-        criteria.filterByCategory = true;
-        criteria.category = TariffCategory::Premium;
-    } else if (catChoice == 3) {
-        criteria.filterByCategory = true;
-        criteria.category = TariffCategory::Family;
+            int choice = readInt("Выберите действие: ", 0, 3);
+            switch (choice) {
+            case 1:
+                handleSortTariffs();
+                break;
+            case 2:
+                handleSearchTariffs();
+                break;
+            case 3:
+                handlePrintCategoryStats();
+                break;
+            case 0:
+                inSubmenu = false;
+                break;
+            }
+        }
     }
 
-    std::cout << "Подстрока в названии (Enter - пропустить): ";
-    std::getline(std::cin, criteria.nameSubstring);
+    void ConsoleMenu::runFileOperationsMenu() {
+        bool inSubmenu = true;
+        while (inSubmenu) {
+            std::cout << "\n--- [3] Работа с файлами ---\n"
+                << "1. Сохранить в текстовый файл (" << textFilePath_ << ")\n"
+                << "2. Загрузить из текстового файла (" << textFilePath_ << ")\n"
+                << "3. Сохранить в бинарный файл (" << binaryFilePath_ << ")\n"
+                << "4. Загрузить из бинарного файла (" << binaryFilePath_ << ")\n"
+                << "0. Назад в главное меню\n";
 
-    int maxFeeFlag = readInt("Ограничить макс. абонплату? (1 - да, 0 - нет): ");
-    if (maxFeeFlag == 1) {
-        criteria.hasMaxMonthlyFee = true;
-        criteria.maxMonthlyFee = readDouble("Максимальная абонплата: ");
+            int choice = readInt("Выберите действие: ", 0, 4);
+            switch (choice) {
+            case 1:
+                handleSaveToFile(false);
+                break;
+            case 2:
+                handleLoadFromFile(false);
+                break;
+            case 3:
+                handleSaveToFile(true);
+                break;
+            case 4:
+                handleLoadFromFile(true);
+                break;
+            case 0:
+                inSubmenu = false;
+                break;
+            }
+        }
     }
 
-    criteria.minMinutes = readInt("Минимум минут (0 если не важно): ");
-    criteria.minGigabytes = readInt("Минимум гигабайт (0 если не важно): ");
+    void ConsoleMenu::handleAddTariff() {
+        if (catalog_.isFull()) {
+            std::cout << "Каталог заполнен. Удалите тариф перед добавлением нового.\n";
+            return;
+        }
 
-    TariffList<const Tariff*> found = catalog_.search(criteria);
-    std::cout << "\nНайдено тарифов: " << found.getSize() << "\n";
-    for (TariffList<const Tariff*>::ConstIterator it = found.begin(); it != found.end(); ++it) {
-        if (*it != nullptr) {
+        std::cout << "\nТип тарифа:\n"
+            << "1. Basic (Базовый)\n"
+            << "2. Premium (Премиум)\n"
+            << "3. Family (Семейный)\n";
+        int typeChoice = readInt("Выберите тип (1-3): ", 1, 3);
+
+        std::string name = readNonEmptyLine("Название тарифа: ");
+        double fee = readDouble("Абонентская плата (руб./мес): ", 0.0);
+        int minutes = readInt("Пакет минут: ", 0, 1000000);
+        int gigabytes = readInt("Пакет гигабайт: ", 0, 1000000);
+
+        try {
+            Tariff* created = nullptr;
+            if (typeChoice == 1) {
+                double extraCost = readDouble("Стоимость минуты сверх пакета: ", 0.0);
+                created = new BasicTariff(name, fee, minutes, gigabytes, extraCost);
+            }
+            else if (typeChoice == 2) {
+                int roamingInt = readInt("Роуминг включён? (1 - да, 0 - нет): ", 0, 1);
+                int speed = readInt("Приоритетная скорость (Мбит/с): ", 1, 100000);
+                created = new PremiumTariff(name, fee, minutes, gigabytes, roamingInt == 1, speed);
+            }
+            else {
+                int maxMembers = readInt("Максимум участников (от 2): ", 2, 20);
+                double extraMemberFee = readDouble("Доплата за дополнительного участника: ", 0.0);
+                created = new FamilyTariff(name, fee, minutes, gigabytes, maxMembers, extraMemberFee);
+            }
+
+            if (catalog_.addTariff(created)) {
+                std::cout << "Тариф успешно добавлен.\n";
+            }
+            else {
+                delete created;
+                std::cout << "Не удалось добавить тариф.\n";
+            }
+        }
+        catch (const std::exception& ex) {
+            Logger::error(std::string("Ошибка создания тарифа пользователем: ") + ex.what());
+            std::cout << "Ошибка: " << ex.what() << "\n";
+        }
+    }
+
+    void ConsoleMenu::handleRemoveTariff() {
+        if (catalog_.getCount() == 0) {
+            std::cout << "Каталог пуст, удалять нечего.\n";
+            return;
+        }
+        catalog_.printAll(std::cout);
+        int num = readInt("Введите номер тарифа для удаления (0 - отмена): ", 0, catalog_.getCount());
+        if (num == 0) {
+            return;
+        }
+        if (catalog_.removeTariffByIndex(num - 1)) {
+            std::cout << "Тариф удалён.\n";
+        }
+        else {
+            std::cout << "Не удалось удалить тариф.\n";
+        }
+    }
+
+    void ConsoleMenu::handleCalculateTariffCost() const {
+        if (catalog_.getCount() == 0) {
+            std::cout << "Каталог пуст.\n";
+            return;
+        }
+        catalog_.printAll(std::cout);
+        int num = readInt("Выберите номер тарифа (0 - отмена): ", 0, catalog_.getCount());
+        if (num == 0) {
+            return;
+        }
+        int users = readInt("Количество активных абонентов: ", 1, 20);
+        const Tariff* selected = catalog_.getTariffAt(num - 1);
+        if (selected != nullptr) {
+            try {
+                double total = selected->calculateTotalCost(users);
+                std::cout << "Итоговая стоимость для " << users << " чел.: " << total << " руб./мес.\n";
+            }
+            catch (const std::exception& ex) {
+                std::cout << "Ошибка расчёта: " << ex.what() << "\n";
+            }
+        }
+    }
+
+    void ConsoleMenu::handleSortTariffs() {
+        if (catalog_.getCount() < 2) {
+            std::cout << "Недостаточно тарифов для сортировки.\n";
+            return;
+        }
+        int order = readInt("Порядок сортировки (1 - по возрастанию цены, 2 - по убыванию): ", 1, 2);
+        catalog_.sortByMonthlyFee(order == 1);
+        std::cout << "Каталог отсортирован:\n";
+        catalog_.printAll(std::cout);
+    }
+
+    void ConsoleMenu::handleSearchTariffs() const {
+        TariffSearchCriteria criteria;
+
+        int filterCat = readInt("Фильтровать по категории? (1 - да, 0 - нет): ", 0, 1);
+        if (filterCat == 1) {
+            criteria.filterByCategory = true;
+            int cat = readInt("Категория (1 - Basic, 2 - Premium, 3 - Family): ", 1, 3);
+            if (cat == 1) criteria.category = TariffCategory::Basic;
+            else if (cat == 2) criteria.category = TariffCategory::Premium;
+            else criteria.category = TariffCategory::Family;
+        }
+
+        int filterFee = readInt("Ограничить максимальную цену? (1 - да, 0 - нет): ", 0, 1);
+        if (filterFee == 1) {
+            criteria.hasMaxMonthlyFee = true;
+            criteria.maxMonthlyFee = readDouble("Максимальная абонентская плата: ", 0.0);
+        }
+
+        criteria.minMinutes = readInt("Минимум минут (0 - без ограничения): ", 0, 1000000);
+        criteria.minGigabytes = readInt("Минимум гигабайт (0 - без ограничения): ", 0, 1000000);
+
+        TariffList<const Tariff*> found = catalog_.search(criteria);
+        if (found.isEmpty()) {
+            std::cout << "Подходящие тарифы не найдены.\n";
+            return;
+        }
+
+        std::cout << "\nНайденные тарифы (" << found.getSize() << "):\n";
+        int idx = 1;
+        for (TariffList<const Tariff*>::ConstIterator it = found.begin(); it != found.end(); ++it) {
+            std::cout << idx++ << ". ";
             (*it)->printDetails(std::cout);
             std::cout << "\n";
         }
     }
-}
 
-void ConsoleMenu::handleSaveToFile() const {
-    std::string errorMessage;
-    if (TariffFileStorage::saveToFile(dataFilePath_, catalog_, errorMessage)) {
-        std::cout << "Сохранено в файл: " << dataFilePath_ << "\n";
-    } else {
-        std::cout << "Ошибка сохранения: " << errorMessage << "\n";
+    void ConsoleMenu::handlePrintCategoryStats() const {
+        std::map<TariffCategory, int> stats = catalog_.getCategoryStatistics();
+        std::cout << "\n--- Статистика по категориям ---\n"
+            << "Basic:   " << stats[TariffCategory::Basic] << "\n"
+            << "Premium: " << stats[TariffCategory::Premium] << "\n"
+            << "Family:  " << stats[TariffCategory::Family] << "\n";
     }
-}
 
-void ConsoleMenu::handleLoadFromFile() {
-    std::string errorMessage;
-    if (TariffFileStorage::loadFromFile(dataFilePath_, catalog_, errorMessage)) {
-        std::cout << "Загружено из файла: " << dataFilePath_ << "\n";
-    } else {
-        std::cout << "Ошибка загрузки: " << errorMessage << "\n";
+    void ConsoleMenu::handleSaveToFile(bool binary) const {
+        std::string error;
+        bool ok = binary
+            ? TariffFileStorage::saveToBinaryFile(binaryFilePath_, catalog_, error)
+            : TariffFileStorage::saveToFile(textFilePath_, catalog_, error);
+
+        if (ok) {
+            std::cout << "Каталог успешно сохранён.\n";
+        }
+        else {
+            std::cout << "Ошибка сохранения: " << error << "\n";
+        }
     }
-}
 
-} // namespace mobile
+    void ConsoleMenu::handleLoadFromFile(bool binary) {
+        std::string error;
+        bool ok = binary
+            ? TariffFileStorage::loadFromBinaryFile(binaryFilePath_, catalog_, error)
+            : TariffFileStorage::loadFromFile(textFilePath_, catalog_, error);
+
+        if (ok) {
+            std::cout << "Каталог успешно загружен. Тарифов в базе: " << catalog_.getCount() << "\n";
+        }
+        else {
+            std::cout << "Ошибка загрузки: " << error << "\n";
+        }
+    }
+
+    int ConsoleMenu::readInt(const std::string& prompt, int minVal, int maxVal) {
+        while (true) {
+            std::cout << prompt;
+            int value = 0;
+            if (std::cin >> value && value >= minVal && value <= maxVal) {
+                std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
+                return value;
+            }
+            std::cin.clear();
+            std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
+            std::cout << "Некорректный ввод. Введите целое число от " << minVal << " до " << maxVal << ".\n";
+        }
+    }
+
+    double ConsoleMenu::readDouble(const std::string& prompt, double minVal) {
+        while (true) {
+            std::cout << prompt;
+            double value = 0.0;
+            if (std::cin >> value && value >= minVal) {
+                std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
+                return value;
+            }
+            std::cin.clear();
+            std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
+            std::cout << "Некорректный ввод. Введите число не меньше " << minVal << ".\n";
+        }
+    }
+
+    std::string ConsoleMenu::readNonEmptyLine(const std::string& prompt) {
+        while (true) {
+            std::cout << prompt;
+            std::string line;
+            if (std::getline(std::cin, line) && !line.empty()) {
+                return line;
+            }
+            std::cout << "Строка не может быть пустой. Повторите ввод.\n";
+        }
+    }
+
+} 
