@@ -9,14 +9,23 @@
 #include <gtest/gtest.h>
 #include <stdexcept>
 
+#ifdef _WIN32
+#include <windows.h>
+#endif
+
 using namespace mobile;
 
 class MobileOperatorTest : public ::testing::Test {
 protected:
     void SetUp() override {
+#ifdef _WIN32
+        SetConsoleOutputCP(CP_UTF8);
+        SetConsoleCP(CP_UTF8);
+#endif
         Logger::init(LogLevel::Error);
     }
 };
+
 TEST_F(MobileOperatorTest, TariffPolymorphicCostCalculation) {
     BasicTariff basic("Старт", 300.0, 200, 10, 2.5);
     PremiumTariff premium("Премиум", 1000.0, 2000, 100, true, 300);
@@ -33,8 +42,8 @@ TEST_F(MobileOperatorTest, TariffValidationThrowsOnInvalidInput) {
     EXPECT_THROW(FamilyTariff("Семья", 500.0, 500, 20, 1, 100.0), std::invalid_argument);
 
     FamilyTariff family("Семья", 500.0, 500, 20, 3, 100.0);
-    EXPECT_THROW(family.calculateTotalCost(4), std::invalid_argument);
-    EXPECT_THROW(family.calculateTotalCost(0), std::invalid_argument);
+    EXPECT_THROW(family.calculateTotalCost(4), std::out_of_range);
+    EXPECT_THROW(family.calculateTotalCost(0), std::out_of_range);
 }
 
 TEST_F(MobileOperatorTest, TariffListOperationsAndRuleOfFive) {
@@ -53,13 +62,11 @@ TEST_F(MobileOperatorTest, TariffListOperationsAndRuleOfFive) {
     EXPECT_EQ(list.at(1), 30);
     EXPECT_THROW(list.removeAt(5), std::out_of_range);
 
-
     TariffList<int> copy = list;
     copy.pushBack(40);
     EXPECT_EQ(list.getSize(), 2);
     EXPECT_EQ(copy.getSize(), 3);
 }
-
 
 TEST_F(MobileOperatorTest, CatalogSortFilterAndStats) {
     TariffCatalog catalog(10);
@@ -86,7 +93,6 @@ TEST_F(MobileOperatorTest, CatalogSortFilterAndStats) {
     EXPECT_EQ(catalog.getCount(), 2);
 }
 
-
 TEST_F(MobileOperatorTest, FileStorageTextAndBinaryRoundTrip) {
     TariffCatalog original(10);
     original.addTariff(new BasicTariff("Базовый", 350.0, 300, 15, 2.0));
@@ -107,7 +113,6 @@ TEST_F(MobileOperatorTest, FileStorageTextAndBinaryRoundTrip) {
     ASSERT_TRUE(TariffFileStorage::loadFromBinaryFile(binPath, loadedBin, error)) << error;
     EXPECT_EQ(loadedBin.getCount(), 2);
     EXPECT_DOUBLE_EQ(loadedBin.getTariffAt(0)->getMonthlyFee(), 350.0);
-
     EXPECT_FALSE(TariffFileStorage::loadFromBinaryFile("non_existent_file.bin", loadedBin, error));
 
     std::filesystem::remove(txtPath);
