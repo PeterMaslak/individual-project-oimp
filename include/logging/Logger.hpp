@@ -1,12 +1,8 @@
 #pragma once
 
-#include <chrono>
 #include <ctime>
 #include <fstream>
-#include <iomanip>
 #include <iostream>
-#include <mutex>
-#include <sstream>
 #include <string>
 
 namespace mobile {
@@ -18,18 +14,15 @@ namespace mobile {
         Error = 3
     };
 
-    
     class Logger {
     public:
         static void init(LogLevel level = LogLevel::Info, const std::string& logFilePath = "") {
-            std::lock_guard<std::mutex> lock(getMutex());
-            getMinLevel() = level;
-            auto& fileStream = getFileStream();
-            if (fileStream.is_open()) {
-                fileStream.close();
+            minLevel_ = level;
+            if (fileStream_.is_open()) {
+                fileStream_.close();
             }
             if (!logFilePath.empty()) {
-                fileStream.open(logFilePath, std::ios::app);
+                fileStream_.open(logFilePath, std::ios::app);
             }
         }
 
@@ -46,15 +39,22 @@ namespace mobile {
         static void error(const std::string& msg) { log(LogLevel::Error, "ERROR", msg); }
 
     private:
+        static inline LogLevel minLevel_ = LogLevel::Info;
+        static inline std::ofstream fileStream_;
+
+        static std::string currentTimestamp() {
+            std::time_t now = std::time(nullptr);
+            char buffer[32];
+            std::strftime(buffer, sizeof(buffer), "%Y-%m-%d %H:%M:%S", std::localtime(&now));
+            return buffer;
+        }
+
         static void log(LogLevel level, const char* levelName, const std::string& msg) {
-            std::lock_guard<std::mutex> lock(getMutex());
-            if (level < getMinLevel()) {
+            if (level < minLevel_) {
                 return;
             }
 
-            std::ostringstream line;
-            line << "[" << currentTimestamp() << "] [" << levelName << "] " << msg << "\n";
-            const std::string formatted = line.str();
+            std::string formatted = "[" + currentTimestamp() + "] [" + levelName + "] " + msg + "\n";
 
             if (level >= LogLevel::Warning) {
                 std::cerr << formatted;
@@ -63,40 +63,10 @@ namespace mobile {
                 std::cout << formatted;
             }
 
-            auto& fileStream = getFileStream();
-            if (fileStream.is_open()) {
-                fileStream << formatted;
-                fileStream.flush();
+            if (fileStream_.is_open()) {
+                fileStream_ << formatted;
+                fileStream_.flush();
             }
-        }
-
-        static std::string currentTimestamp() {
-            auto now = std::chrono::system_clock::now();
-            std::time_t timeNow = std::chrono::system_clock::to_time_t(now);
-            std::tm localTm{};
-#ifdef _WIN32
-            localtime_s(&localTm, &timeNow);
-#else
-            localtime_r(&timeNow, &localTm);
-#endif
-            std::ostringstream oss;
-            oss << std::put_time(&localTm, "%Y-%m-%d %H:%M:%S");
-            return oss.str();
-        }
-
-        static LogLevel& getMinLevel() {
-            static LogLevel minLevel = LogLevel::Info;
-            return minLevel;
-        }
-
-        static std::ofstream& getFileStream() {
-            static std::ofstream fileStream;
-            return fileStream;
-        }
-
-        static std::mutex& getMutex() {
-            static std::mutex mtx;
-            return mtx;
         }
     };
 
